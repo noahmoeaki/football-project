@@ -1,0 +1,20 @@
+* { box-sizing: border-box; }
+body { margin: 0; color: #172f36; background: #eaf4f1; font-family: system-ui, sans-serif; line-height: 1.6; }
+header { background: #163638; color: white; padding: 1.5rem 0 2rem; }
+.wrap { width: min(100% - 2rem, 65rem); margin-inline: auto; }
+.intro p { max-width: 65ch; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; }
+a { color: #095e59; text-underline-offset: .18em; }
+header a { color: #d0fff4; }
+h1, h2 { line-height: 1.2; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 1.25rem 0 .6rem; }
+h2 { margin: 0 0 .75rem; }
+.panel { margin-block: 1.25rem; padding: clamp(1rem, 3vw, 1.6rem); background: white; border: 1px solid #c9dfdc; border-radius: .65rem; }
+.matchup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 1.5rem; }
+figure { margin: 0; }
+img { display: block; width: 100%; height: auto; border-radius: .3rem; }
+figcaption, .caption { color: #405a60; font-size: .9rem; margin: .5rem 0 0; }
+iframe { display: block; width: 100%; border: 0; background: #edf2f3; }
+.video { aspect-ratio: 16 / 9; }
+.tableau { height: 780px; }
+@media (max-width: 720px) { .matchup { grid-template-columns: 1fr; } .tableau { height: 640px; } }
