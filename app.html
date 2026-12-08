@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fourth-Down Simulator</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #eef4f7; color: #182b40; font: 1rem/1.55 system-ui, sans-serif; }
+main { width: min(100% - 2rem, 53rem); margin: 1.5rem auto 3rem; }
+a { color: #165481; } h1 { margin: .6rem 0 0; line-height: 1.15; } h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
+p { margin: .5rem 0 1rem; }
+section { background: white; border: 1px solid #cddde6; border-radius: .65rem; padding: 1.25rem; margin-block: 1rem; }
+.inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; }
+label { display: grid; gap: .25rem; font-weight: 600; }
+input, select, button { font: inherit; border-radius: .3rem; padding: .5rem .65rem; }
+input, select { width: 100%; min-width: 0; border: 1px solid #8499a9; background: white; color: inherit; }
+button { background: #174b75; color: white; border: 1px solid #174b75; cursor: pointer; }
+button:hover { background: #0b3559; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; }
+article { border: 1px solid #cddde6; padding: .85rem; border-radius: .4rem; }
+article.best { border: 2px solid #24705e; padding: calc(.85rem - 1px); background: #edf8f3; }
+h3 { margin: 0; font-size: 1rem; }
+.points { display: block; font-size: 1.45rem; font-weight: 700; }
+article p { margin: .35rem 0 0; font-size: .9rem; }
+details { margin-top: 1rem; } summary { cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="scratch.html">Football page</a></nav>
+<h1>Fourth-Down Simulator</h1>
+<p>Call the play. Then compare going for it, kicking a field goal, and punting based on expected net points.</p>
+<section aria-labelledby="setup">
+<h2 id="setup">Game situation</h2>
+<form id="simulation">
+<div class="inputs">
+<label>Scenario
+<select id="scenario">
+<option value="midfield">Short yardage at midfield</option>
+<option value="scoring">Scoring territory</option>
+<option value="deep">Backed up</option>
+<option value="custom">Custom</option>
+</select></label>
+<label>Yards from your goal line
+<input id="position" type="number" min="1" max="99" value="50" required></label>
+<label>Yards to first down or goal
+<input id="distance" type="number" min="1" max="35" value="2" required></label>
+<label>Your call
+<select id="call">
+<option value="go">Go for it</option>
+<option value="kick">Kick a field goal</option>
+<option value="punt">Punt</option>
+</select></label>
+</div>
+<div class="actions"><button type="submit">Compare calls</button></div>
+</form>
+</section>
+<section aria-labelledby="result-title" aria-live="polite">
+<h2 id="result-title">Comparison</h2>
+<p id="verdict"></p>
+<div class="choices" id="choices"></div>
+<details><summary>How the simulator works</summary>
+<p>These are illustrative estimates, not team statistics. Shorter plays have a higher conversion chance in the model. Longer kicks are harder, and field position affects the value of a first down or turnover. Punts assume up to 38 net yards with a touchback at the 20 if the punt reaches the end zone. The model does not account for time, score, or team strength.</p></details>
+</section>
+</main>
+<script>
+const form = document.querySelector('#simulation');
+const scenario = document.querySelector('#scenario');
+const position = document.querySelector('#position');
+const distance = document.querySelector('#distance');
+const call = document.querySelector('#call');
+const choices = document.querySelector('#choices');
+const verdict = document.querySelector('#verdict');
+const presets = { midfield: [50, 2], scoring: [82, 9], deep: [18, 12] };
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const percent = (value) => Math.round(value * 100) + '%';
+const points = (value) => (value >= 0 ? '+' : '−') + Math.abs(value).toFixed(2);
+
+function updateDistanceLimit() {
+  distance.max = Math.min(35, 100 - (position.valueAsNumber || 1));
+}
+
+function compare() {
+  const yard = position.valueAsNumber;
+  const yardsToGo = distance.valueAsNumber;
+  const conversion = clamp(.77 - .065 * (yardsToGo - 1), .07, .77);
+  const kickLength = 117 - yard;
+  const kickChance = clamp(.98 - .022 * Math.max(0, kickLength - 25), 0, .98);
+  const opponentPoints = (start) => .35 + start * .055;
+  const failedConversion = opponentPoints(100 - yard);
+  const firstDown = yard + yardsToGo === 100 ? 7 : .5 + .052 * (yard + yardsToGo);
+  const missSpot = clamp(108 - yard, 20, 99);
+  const puntSpot = yard + 38 >= 100 ? 20 : 100 - yard - 38;
+  const outcomes = [
+    { id: 'go', label: 'Go for it', score: conversion * firstDown - (1 - conversion) * failedConversion,
+      detail: percent(conversion) + ' chance of converting' },
+    { id: 'kick', label: 'Kick a field goal', score: kickChance * (3 - opponentPoints(25)) - (1 - kickChance) * opponentPoints(missSpot),
+      detail: kickLength + '-yard attempt · ' + percent(kickChance) + ' make chance' },
+    { id: 'punt', label: 'Punt', score: -opponentPoints(puntSpot),
+      detail: 'Opponent starts at its own ' + puntSpot }
+  ];
+  const best = outcomes.reduce((leader, option) => option.score > leader.score ? option : leader);
+  const picked = outcomes.find((option) => option.id === call.value);
+  const gap = best.score - picked.score;
+  verdict.textContent = gap < .005
+    ? 'Your call matches the best option in this model.'
+    : best.label + ' gains about ' + gap.toFixed(2) + ' more expected net points than your call.';
+  choices.replaceChildren();
+  for (const option of outcomes) {
+    const card = document.createElement('article');
+    if (option === best) card.className = 'best';
+    const heading = document.createElement('h3');
+    heading.textContent = option.label + (option === best ? ' · Best' : '');
+    const score = document.createElement('strong');
+    score.className = 'points';
+    score.textContent = points(option.score);
+    const detail = document.createElement('p');
+    detail.textContent = option.detail;
+    card.append(heading, score, detail);
+    choices.append(card);
+  }
+}
+
+scenario.addEventListener('change', () => {
+  if (scenario.value === 'custom') return;
+  [position.value, distance.value] = presets[scenario.value];
+  updateDistanceLimit();
+  compare();
+});
+position.addEventListener('input', () => {
+  scenario.value = 'custom';
+  updateDistanceLimit();
+});
+distance.addEventListener('input', () => { scenario.value = 'custom'; });
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  compare();
+});
+updateDistanceLimit();
+compare();
+</script>
+</body>
+</html>
